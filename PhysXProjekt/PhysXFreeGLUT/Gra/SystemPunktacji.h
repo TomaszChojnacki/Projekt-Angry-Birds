@@ -13,6 +13,8 @@ public:
 
     int pobierzWynik() const;
 
+    void ustawWynik(int nowyWynik);
+
 private:
     int wynik = 0;
 

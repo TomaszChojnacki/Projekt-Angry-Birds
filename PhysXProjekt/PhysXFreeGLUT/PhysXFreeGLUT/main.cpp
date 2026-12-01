@@ -114,6 +114,7 @@ int main(int argc, char** argv)
     std::cout << "P - pauza\n";
     std::cout << "R - reset\n";
     std::cout << "ESC - wyjscie\n";
+    std::cout << "N - nastepny poziom po wygranej\n";
 
     glutMainLoop();
 

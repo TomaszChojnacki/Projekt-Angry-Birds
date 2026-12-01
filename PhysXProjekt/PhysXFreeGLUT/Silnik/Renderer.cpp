@@ -337,12 +337,15 @@ void Renderer::rysujTekst(
 }
 
 
+
 void Renderer::rysujInterfejs(
     const SilnikFizyki& silnik,
     bool pauza,
     int pozostalePtaki,
     int punkty,
-    const char* stanGry)
+    const char* stanGry,
+    int numerPoziomu)
+
 {
     glMatrixMode(GL_PROJECTION);
     glPushMatrix();
@@ -363,6 +366,19 @@ void Renderer::rysujInterfejs(
     glDisable(GL_LIGHTING);
 
     glColor3f(1.0f, 1.0f, 1.0f);
+
+    std::ostringstream napisPoziomu;
+
+    napisPoziomu
+        << "POZIOM: "
+        << numerPoziomu
+        << " / 20";
+
+    rysujTekst(
+        szerokoscOkna - 155.0f,
+        25.0f,
+        napisPoziomu.str().c_str()
+    );
 
     rysujTekst(
         20, 25,
@@ -414,7 +430,7 @@ void Renderer::rysujInterfejs(
 
     rysujTekst(
         20, 162,
-        "P - pauza | R - reset | ESC - wyjscie"
+        "P - pauza | R - reset | N - nastepny poziom | ESC - wyjscie"
     );
 
     // Napis informujacy o stanie poziomu.
@@ -452,6 +468,7 @@ void Renderer::rysujInterfejs(
 }
 
 
+
 void Renderer::rysuj(
     const SilnikFizyki& silnik,
     bool pauza,
@@ -460,7 +477,9 @@ void Renderer::rysuj(
     const PxVec3& pozycjaPtaka,
     int pozostalePtaki,
     int punkty,
-    const char* stanGry)
+    const char* stanGry,
+    int numerPoziomu)
+
 {
     glClear(
         GL_COLOR_BUFFER_BIT |
@@ -527,7 +546,8 @@ void Renderer::rysuj(
         pauza,
         pozostalePtaki,
         punkty,
-        stanGry
+        stanGry,
+        numerPoziomu
     );
 
     glutSwapBuffers();

@@ -187,15 +187,6 @@ bool SilnikFizyki::inicjalizuj()
         return false;
     }
 
-    if (!utworzPodloze())
-        return false;
-
-    if (!utworzBudowle())
-        return false;
-
-    if (!utworzSwinie())
-        return false;
-
     std::cout << "PhysX GPU: "
         << (gpuAktywne ? "WLACZONE" : "WYLACZONE")
         << "\n";
@@ -378,79 +369,104 @@ bool SilnikFizyki::utworzPodloze()
     );
 }
 
-bool SilnikFizyki::utworzBudowle()
+
+bool SilnikFizyki::zaladujPoziom(
+    const DanePoziomu& dane)
 {
-    // DREWNO: dolne podpory.
-    if (!dodajDynamicznyProstopadloscian(
-        8.0f, 1.2f,
-        0.8f, 2.4f,
-        TypObiektu::Drewno))
+    if (!scena || !fizyka)
         return false;
 
-    if (!dodajDynamicznyProstopadloscian(
-        12.0f, 1.2f,
-        0.8f, 2.4f,
-        TypObiektu::Drewno))
+    // Funkcje wywolujemy miedzy kolejnymi
+    // krokami symulacji PhysX.
+
+    // Usuwamy wszystkie aktory starego poziomu,
+    // w tym wystrzelone ptaki.
+    for (ObiektSceny& obiekt : obiekty)
+    {
+        if (obiekt.aktor)
+        {
+            obiekt.aktor->release();
+            obiekt.aktor = nullptr;
+        }
+    }
+
+    obiekty.clear();
+
+    // Czyscimy zdarzenia ze starego poziomu.
+    rejestratorKolizji.wyczysc();
+
+    // Zerujemy licznik wyeliminowanych swin.
+    wyeliminowaneSwinie = 0;
+
+    // Tworzymy podloze.
+    if (!utworzPodloze())
         return false;
 
-    // DREWNO: srodkowa belka.
-    if (!dodajDynamicznyProstopadloscian(
-        10.0f, 2.7f,
-        5.2f, 0.6f,
-        TypObiektu::Drewno))
-        return false;
+    // Tworzymy konstrukcje poziomu.
+    for (const DaneBloku& blok : dane.bloki)
+    {
+        TypObiektu typ = TypObiektu::Drewno;
 
-    // DREWNO: gorne podpory.
-    if (!dodajDynamicznyProstopadloscian(
-        8.5f, 3.8f,
-        0.8f, 1.6f,
-        TypObiektu::Drewno))
-        return false;
+        switch (blok.material)
+        {
+        case MaterialBudowlany::Drewno:
+            typ = TypObiektu::Drewno;
+            break;
 
-    if (!dodajDynamicznyProstopadloscian(
-        11.5f, 3.8f,
-        0.8f, 1.6f,
-        TypObiektu::Drewno))
-        return false;
+        case MaterialBudowlany::Szklo:
+            typ = TypObiektu::Szklo;
+            break;
 
-    // DREWNO: gorna belka.
-    if (!dodajDynamicznyProstopadloscian(
-        10.0f, 4.9f,
-        4.2f, 0.6f,
-        TypObiektu::Drewno))
-        return false;
+        case MaterialBudowlany::Kamien:
+            typ = TypObiektu::Kamien;
+            break;
+        }
 
-    // SZKLO: elementy na szczycie konstrukcji.
-    if (!dodajDynamicznyProstopadloscian(
-        9.4f, 5.65f,
-        0.7f, 0.9f,
-        TypObiektu::Szklo))
-        return false;
+        if (!dodajDynamicznyProstopadloscian(
+            blok.x,
+            blok.y,
+            blok.szerokosc,
+            blok.wysokosc,
+            typ))
+        {
+            return false;
+        }
+    }
 
-    if (!dodajDynamicznyProstopadloscian(
-        10.6f, 5.65f,
-        0.7f, 0.9f,
-        TypObiektu::Szklo))
-        return false;
+    // Tworzymy wszystkie swinie poziomu.
+    for (const DaneSwini& swinia : dane.swinie)
+    {
+        if (!utworzSwinie(
+            swinia.x,
+            swinia.y))
+        {
+            return false;
+        }
+    }
 
-    // KAMIEN: osobny blok przy budowli.
-    if (!dodajDynamicznyProstopadloscian(
-        14.0f, 0.75f,
-        1.5f, 1.5f,
-        TypObiektu::Kamien))
-        return false;
+    std::cout
+        << "\nZALADOWANO POZIOM "
+        << dane.numer
+        << "\nLiczba klockow: "
+        << dane.bloki.size()
+        << "\nLiczba swin: "
+        << dane.swinie.size()
+        << "\n";
 
     return true;
 }
 
-bool SilnikFizyki::utworzSwinie()
+
+bool SilnikFizyki::utworzSwinie(
+    float x,
+    float y)
 {
     constexpr float PROMIEN = 0.6f;
 
     PxRigidDynamic* aktor = PxCreateDynamic(
         *fizyka,
         PxTransform(
-            PxVec3(10.0f, PROMIEN, 0.0f)
+            PxVec3(x, y, 0.0f)
         ),
         PxSphereGeometry(PROMIEN),
         *materialSwini,

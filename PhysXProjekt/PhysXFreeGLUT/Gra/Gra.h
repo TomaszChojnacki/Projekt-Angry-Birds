@@ -4,15 +4,18 @@
 #include "../Silnik/SilnikFizyki.h"
 #include "../Silnik/Renderer.h"
 
+#include "../Poziomy/MenedzerPoziomow.h"
+
 #include "SystemPunktacji.h"
+
 #include <vector>
 
-// Aktualny stan poziomu.
 enum class StanRozgrywki
 {
     Rozgrywka,
     Zwyciestwo,
-    Przegrana
+    Przegrana,
+    KoniecGry
 };
 
 class Gra
@@ -28,9 +31,7 @@ public:
         int wysokosc
     );
 
-    void obsluzKlawisz(
-        unsigned char klawisz
-    );
+    void obsluzKlawisz(unsigned char klawisz);
 
     void obsluzMysz(
         int przycisk,
@@ -39,17 +40,16 @@ public:
         int y
     );
 
-    void obsluzRuchMyszy(
-        int x,
-        int y
-    );
+    void obsluzRuchMyszy(int x, int y);
 
     void zakoncz();
 
 private:
     SilnikFizyki silnikFizyki;
     Renderer renderer;
+
     SystemPunktacji punktacja;
+    MenedzerPoziomow menedzerPoziomow;
 
     StanRozgrywki stanGry =
         StanRozgrywki::Rozgrywka;
@@ -58,8 +58,10 @@ private:
     bool naciaganie = false;
 
     int pozostalePtaki = 5;
-
     int naliczoneSwinie = 0;
+
+    // Wynik zdobyty przed rozpoczeciem poziomu.
+    int punktyPrzedPoziomem = 0;
 
     physx::PxVec3 pozycjaPtaka =
         physx::PxVec3(-12.0f, 2.4f, 0.0f);
@@ -68,46 +70,40 @@ private:
 
     float czasOdWystrzalu = 0.0f;
 
-    static constexpr float KROK_FIZYKI =
-        1.0f / 60.0f;
-
-    static constexpr float MAKS_NACIAG = 3.0f;
-    static constexpr float SILA_WYSTRZALU = 9.0f;
-
-    bool czyMoznaStrzelac() const;
-
-    void aktualizujNaciaganie(
-        int x,
-        int y
-    );
-
-    void wystrzel();
-    void przygotujKolejnegoPtaka();
-    void resetujGre();
-
-    // Nowe metody:
-    void sprawdzPunktacje();
-    void sprawdzKoniecPoziomu();
-
-    const char* pobierzNapisStanu() const;
-
-
-    // usuwanie ptaka------------------------------ 
-    // Ptak, ktory zakonczyl swoj strzal
-    // i czeka na usuniecie ze sceny.
     struct PtakDoUsuniecia
     {
         physx::PxRigidDynamic* aktor = nullptr;
         float pozostalyCzas = 3.0f;
     };
 
-    // Lista ptakow oczekujacych na znikniecie.
     std::vector<PtakDoUsuniecia> ptakiDoUsuniecia;
 
-    // Czas zycia starego ptaka po zakonczeniu strzalu.
-    static constexpr float CZAS_ZNIKANIA_PTAKA = 3.0f;
+    static constexpr float KROK_FIZYKI =
+        1.0f / 60.0f;
 
-    // Odliczanie czasu i usuwanie starych ptakow.
+    static constexpr float MAKS_NACIAG = 3.0f;
+
+    static constexpr float SILA_WYSTRZALU = 11.0f;
+
+    static constexpr float CZAS_ZNIKANIA_PTAKA =
+        3.0f;
+
+    bool czyMoznaStrzelac() const;
+
+    bool zaladujAktualnyPoziom();
+
+    void rozpocznijNowaGre();
+    void resetujPoziom();
+    void przejdzDoNastepnegoPoziomu();
+
+    void aktualizujNaciaganie(int x, int y);
+    void wystrzel();
+    void przygotujKolejnegoPtaka();
+
     void aktualizujUsuwaniePtakow();
 
+    void sprawdzPunktacje();
+    void sprawdzKoniecPoziomu();
+
+    const char* pobierzNapisStanu() const;
 };

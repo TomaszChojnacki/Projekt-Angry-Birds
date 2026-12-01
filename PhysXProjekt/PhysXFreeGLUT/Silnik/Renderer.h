@@ -19,6 +19,7 @@ public:
         int y
     ) const;
 
+
     void rysuj(
         const SilnikFizyki& silnik,
         bool pauza,
@@ -27,8 +28,10 @@ public:
         const physx::PxVec3& pozycjaPtaka,
         int pozostalePtaki,
         int punkty,
-        const char* stanGry
+        const char* stanGry,
+        int numerPoziomu
     );
+
 
 private:
     int szerokoscOkna = 1280;
@@ -62,13 +65,16 @@ private:
         const physx::PxVec3& pozycja
     );
 
+
     void rysujInterfejs(
         const SilnikFizyki& silnik,
         bool pauza,
         int pozostalePtaki,
         int punkty,
-        const char* stanGry
+        const char* stanGry,
+        int numerPoziomu
     );
+
 
 
 

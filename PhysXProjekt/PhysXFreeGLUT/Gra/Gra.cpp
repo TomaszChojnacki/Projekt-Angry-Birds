@@ -20,9 +20,13 @@ namespace
     constexpr float CZAS_MAKSYMALNY_STRZALU = 5.0f;
 }
 
+// ---------------------------------------------
+// INICJALIZACJA GRY
+// ---------------------------------------------
+
 bool Gra::inicjalizuj()
 {
-    std::cout << "Uruchamianie Angry Birds - Etap 4\n";
+    std::cout << "ANGRY BIRDS - ETAP 5\n";
 
     if (!silnikFizyki.inicjalizuj())
     {
@@ -32,21 +36,120 @@ bool Gra::inicjalizuj()
 
     renderer.inicjalizuj();
 
+    menedzerPoziomow.rozpocznijOdPoczatku();
     punktacja.resetuj();
-    stanGry = StanRozgrywki::Rozgrywka;
 
-    pozostalePtaki = 5;
-    naliczoneSwinie = 0;
+    punktyPrzedPoziomem = 0;
 
-    pozycjaPtaka = POZYCJA_PROCY;
+    return zaladujAktualnyPoziom();
+}
+
+// ---------------------------------------------
+// LADOWANIE POZIOMU
+// ---------------------------------------------
+
+bool Gra::zaladujAktualnyPoziom()
+{
+    // Wszystkie stare wskazniki do aktorow
+    // musza zostac uniewaznione przed
+    // usunieciem poprzedniej sceny poziomu.
     ostatniPtak = nullptr;
+    ptakiDoUsuniecia.clear();
 
     naciaganie = false;
     pauza = false;
+
+    pozycjaPtaka = POZYCJA_PROCY;
     czasOdWystrzalu = 0.0f;
+
+    const DanePoziomu dane =
+        menedzerPoziomow.pobierzDanePoziomu();
+
+    if (!silnikFizyki.zaladujPoziom(dane))
+    {
+        std::cerr
+            << "Nie udalo sie zaladowac poziomu "
+            << dane.numer
+            << "\n";
+
+        return false;
+    }
+
+    pozostalePtaki = dane.liczbaPtakow;
+    naliczoneSwinie = 0;
+
+    stanGry = StanRozgrywki::Rozgrywka;
+
+    std::cout
+        << "Rozpoczeto poziom "
+        << dane.numer
+        << " / "
+        << MenedzerPoziomow::LICZBA_POZIOMOW
+        << "\n";
 
     return true;
 }
+
+// ---------------------------------------------
+// NOWA GRA
+// ---------------------------------------------
+
+void Gra::rozpocznijNowaGre()
+{
+    menedzerPoziomow.rozpocznijOdPoczatku();
+
+    punktacja.resetuj();
+    punktyPrzedPoziomem = 0;
+
+    if (!zaladujAktualnyPoziom())
+    {
+        glutLeaveMainLoop();
+    }
+}
+
+// ---------------------------------------------
+// RESET AKTUALNEGO POZIOMU
+// ---------------------------------------------
+
+void Gra::resetujPoziom()
+{
+    // Przywracamy punkty sprzed tego poziomu.
+    // Odrzucamy punkty zdobyte podczas
+    // aktualnej, restartowanej proby.
+    punktacja.ustawWynik(punktyPrzedPoziomem);
+
+    if (!zaladujAktualnyPoziom())
+    {
+        glutLeaveMainLoop();
+    }
+}
+
+// ---------------------------------------------
+// PRZEJSCIE DO NASTEPNEGO POZIOMU
+// ---------------------------------------------
+
+void Gra::przejdzDoNastepnegoPoziomu()
+{
+    if (stanGry != StanRozgrywki::Zwyciestwo)
+        return;
+
+    if (!menedzerPoziomow.przejdzDoNastepnego())
+        return;
+
+    // Punkty zdobyte do tej pory
+    // beda baza dla nastepnego poziomu.
+    punktyPrzedPoziomem =
+        punktacja.pobierzWynik();
+
+    if (!zaladujAktualnyPoziom())
+    {
+        glutLeaveMainLoop();
+    }
+}
+
+// ---------------------------------------------
+// OBSLUGA PROCY
+// ---------------------------------------------
 
 bool Gra::czyMoznaStrzelac() const
 {
@@ -55,195 +158,6 @@ bool Gra::czyMoznaStrzelac() const
         !pauza &&
         ostatniPtak == nullptr &&
         pozostalePtaki > 0;
-}
-
-void Gra::sprawdzPunktacje()
-{
-    // PhysX informuje nas o liczbie
-    // wszystkich wyeliminowanych swin.
-    const int wyeliminowane =
-        silnikFizyki.pobierzWyeliminowaneSwinie();
-
-    const int noweEliminacje =
-        wyeliminowane - naliczoneSwinie;
-
-    if (noweEliminacje > 0)
-    {
-        punktacja.dodajPunktyZaSwinie(
-            noweEliminacje
-        );
-
-        naliczoneSwinie = wyeliminowane;
-
-        std::cout
-            << "Wyeliminowano swinie! Wynik: "
-            << punktacja.pobierzWynik()
-            << "\n";
-    }
-}
-
-void Gra::sprawdzKoniecPoziomu()
-{
-    if (stanGry != StanRozgrywki::Rozgrywka)
-        return;
-
-    // Wygrana: wszystkie swinie wyeliminowane.
-    if (silnikFizyki.pobierzLiczbeSwin() == 0)
-    {
-        stanGry = StanRozgrywki::Zwyciestwo;
-
-        // Bonus tylko raz, przy przejsciu
-        // ze stanu Rozgrywka do Zwyciestwo.
-        punktacja.dodajBonusZaPtaki(
-            pozostalePtaki
-        );
-
-        naciaganie = false;
-
-        std::cout
-            << "\nPOZIOM UKONCZONY!\n"
-            << "Wynik: "
-            << punktacja.pobierzWynik()
-            << "\n";
-
-        return;
-    }
-
-    // Przegrana dopiero po zakonczeniu
-    // lotu ostatniego ptaka.
-    if (pozostalePtaki == 0 &&
-        ostatniPtak == nullptr)
-    {
-        stanGry = StanRozgrywki::Przegrana;
-
-        std::cout
-            << "\nPRZEGRANA!\n"
-            << "Nacisnij R, aby zresetowac.\n";
-    }
-}
-
-void Gra::aktualizuj()
-{
-    if (!pauza &&
-        stanGry == StanRozgrywki::Rozgrywka)
-    {
-        silnikFizyki.aktualizuj(KROK_FIZYKI);
-
-        sprawdzPunktacje();
-        sprawdzKoniecPoziomu();
-
-        if (stanGry == StanRozgrywki::Rozgrywka &&
-            ostatniPtak)
-        {
-            czasOdWystrzalu += KROK_FIZYKI;
-
-            const PxVec3 predkosc =
-                ostatniPtak->getLinearVelocity();
-
-            const bool zatrzymalSie =
-                ostatniPtak->isSleeping() ||
-                predkosc.magnitudeSquared() < 0.25f;
-
-            const bool minalMinimalnyCzas =
-                czasOdWystrzalu >=
-                CZAS_MINIMALNY_STRZALU;
-
-            const bool przekroczonoMaksymalnyCzas =
-                czasOdWystrzalu >=
-                CZAS_MAKSYMALNY_STRZALU;
-
-            if ((minalMinimalnyCzas && zatrzymalSie) ||
-                przekroczonoMaksymalnyCzas)
-            {
-                przygotujKolejnegoPtaka();
-            }
-        }
-
-        // Po zakonczeniu lotu ostatniego ptaka
-        // mozemy wykryc przegrana.
-        sprawdzKoniecPoziomu();
-    }
-
-
-
-
-    //-------------usuwanie ptaka--------------------------------------------------
-
-
-    // Po zakonczeniu poziomu ostatni aktywny ptak
-    // rowniez powinien zostac usuniety.
-    if (stanGry != StanRozgrywki::Rozgrywka &&
-        ostatniPtak != nullptr)
-    {
-        PtakDoUsuniecia staryPtak;
-
-        staryPtak.aktor = ostatniPtak;
-        staryPtak.pozostalyCzas =
-            CZAS_ZNIKANIA_PTAKA;
-
-        ptakiDoUsuniecia.push_back(staryPtak);
-
-        ostatniPtak = nullptr;
-    }
-
-    // Odliczamy czas tylko gdy gra nie jest w pauzie.
-    // Dziala rowniez po wygranej lub przegranej.
-    if (!pauza)
-    {
-        aktualizujUsuwaniePtakow();
-    }
-    //------------------------------------------------------------
-
-
-
-    glutPostRedisplay();
-}
-
-const char* Gra::pobierzNapisStanu() const
-{
-    switch (stanGry)
-    {
-    case StanRozgrywki::Rozgrywka:
-        return "TRWA GRA";
-
-    case StanRozgrywki::Zwyciestwo:
-        return "ZWYCIESTWO! POZIOM UKONCZONY";
-
-    case StanRozgrywki::Przegrana:
-        return "PRZEGRANA! NACISNIJ R";
-
-    default:
-        return "";
-    }
-}
-
-void Gra::rysuj()
-{
-    const bool ptakNaProcy =
-        stanGry == StanRozgrywki::Rozgrywka &&
-        ostatniPtak == nullptr &&
-        pozostalePtaki > 0;
-
-    renderer.rysuj(
-        silnikFizyki,
-        pauza,
-        ptakNaProcy,
-        naciaganie,
-        pozycjaPtaka,
-        pozostalePtaki,
-        punktacja.pobierzWynik(),
-        pobierzNapisStanu()
-    );
-}
-
-void Gra::zmienRozmiarOkna(
-    int szerokosc,
-    int wysokosc)
-{
-    renderer.zmienRozmiarOkna(
-        szerokosc,
-        wysokosc
-    );
 }
 
 void Gra::aktualizujNaciaganie(
@@ -323,9 +237,7 @@ void Gra::obsluzMysz(
     }
 }
 
-void Gra::obsluzRuchMyszy(
-    int x,
-    int y)
+void Gra::obsluzRuchMyszy(int x, int y)
 {
     aktualizujNaciaganie(x, y);
 }
@@ -356,9 +268,7 @@ void Gra::wystrzel()
 
     if (!ostatniPtak)
     {
-        std::cerr
-            << "Nie udalo sie utworzyc ptaka.\n";
-
+        std::cerr << "Blad tworzenia ptaka.\n";
         pozycjaPtaka = POZYCJA_PROCY;
         return;
     }
@@ -372,10 +282,12 @@ void Gra::wystrzel()
         << "\n";
 }
 
+// ---------------------------------------------
+// ZAKONCZENIE STRZALU
+// ---------------------------------------------
 
 void Gra::przygotujKolejnegoPtaka()
 {
-    // Poprzedni ptak zakonczyl swoj strzal.
     if (ostatniPtak)
     {
         PtakDoUsuniecia staryPtak;
@@ -384,21 +296,12 @@ void Gra::przygotujKolejnegoPtaka()
         staryPtak.pozostalyCzas =
             CZAS_ZNIKANIA_PTAKA;
 
-        // Zapamietujemy ptaka do pozniejszego usuniecia.
         ptakiDoUsuniecia.push_back(staryPtak);
-
-        std::cout
-            << "Poprzedni ptak zniknie za "
-            << CZAS_ZNIKANIA_PTAKA
-            << " sekundy.\n";
     }
 
-    // Poprzedni ptak nie jest juz aktywnym strzalem.
     ostatniPtak = nullptr;
 
-    // Przygotowanie nastepnego ptaka na procy.
     pozycjaPtaka = POZYCJA_PROCY;
-
     czasOdWystrzalu = 0.0f;
     naciaganie = false;
 
@@ -408,35 +311,237 @@ void Gra::przygotujKolejnegoPtaka()
     }
 }
 
+// ---------------------------------------------
+// USUWANIE STARYCH PTAKOW
+// ---------------------------------------------
 
-void Gra::resetujGre()
+void Gra::aktualizujUsuwaniePtakow()
 {
-    ostatniPtak = nullptr;
-
-    silnikFizyki.wyczysc();
-
-    if (!silnikFizyki.inicjalizuj())
+    for (auto it = ptakiDoUsuniecia.begin();
+        it != ptakiDoUsuniecia.end();)
     {
-        std::cerr
-            << "Blad ponownej inicjalizacji PhysX.\n";
+        it->pozostalyCzas -= KROK_FIZYKI;
 
-        glutLeaveMainLoop();
+        if (it->pozostalyCzas <= 0.0f)
+        {
+            // Usuniecie tylko miedzy
+            // krokami symulacji PhysX.
+            silnikFizyki.usunPtaka(it->aktor);
+
+            it = ptakiDoUsuniecia.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
+}
+
+// ---------------------------------------------
+// PUNKTACJA
+// ---------------------------------------------
+
+void Gra::sprawdzPunktacje()
+{
+    const int wyeliminowane =
+        silnikFizyki.pobierzWyeliminowaneSwinie();
+
+    const int noweEliminacje =
+        wyeliminowane - naliczoneSwinie;
+
+    if (noweEliminacje <= 0)
+        return;
+
+    punktacja.dodajPunktyZaSwinie(
+        noweEliminacje
+    );
+
+    naliczoneSwinie = wyeliminowane;
+
+    std::cout
+        << "Punkty: "
+        << punktacja.pobierzWynik()
+        << "\n";
+}
+
+// ---------------------------------------------
+// WYGRANA I PRZEGRANA
+// ---------------------------------------------
+
+void Gra::sprawdzKoniecPoziomu()
+{
+    if (stanGry != StanRozgrywki::Rozgrywka)
+        return;
+
+    // Warunek zwyciestwa.
+    if (silnikFizyki.pobierzLiczbeSwin() == 0)
+    {
+        punktacja.dodajBonusZaPtaki(
+            pozostalePtaki
+        );
+
+        naciaganie = false;
+
+        if (menedzerPoziomow.czyOstatniPoziom())
+        {
+            stanGry = StanRozgrywki::KoniecGry;
+
+            std::cout
+                << "\nUKONCZONO WSZYSTKIE 20 POZIOMOW!\n"
+                << "Wynik koncowy: "
+                << punktacja.pobierzWynik()
+                << "\n";
+        }
+        else
+        {
+            stanGry = StanRozgrywki::Zwyciestwo;
+
+            std::cout
+                << "\nPOZIOM UKONCZONY!\n"
+                << "N - nastepny poziom\n";
+        }
+
         return;
     }
 
-    punktacja.resetuj();
+    // Przegrana dopiero po zakonczeniu
+    // lotu ostatniego ptaka.
+    if (pozostalePtaki == 0 &&
+        ostatniPtak == nullptr)
+    {
+        stanGry = StanRozgrywki::Przegrana;
 
-    stanGry = StanRozgrywki::Rozgrywka;
-
-    pozostalePtaki = 5;
-    naliczoneSwinie = 0;
-
-    pauza = false;
-    naciaganie = false;
-
-    pozycjaPtaka = POZYCJA_PROCY;
-    czasOdWystrzalu = 0.0f;
+        std::cout
+            << "\nPRZEGRANA!\n"
+            << "R - nowa gra od poziomu 1\n";
+    }
 }
+
+// ---------------------------------------------
+// GLOWNA AKTUALIZACJA
+// ---------------------------------------------
+
+void Gra::aktualizuj()
+{
+    if (!pauza &&
+        stanGry == StanRozgrywki::Rozgrywka)
+    {
+        silnikFizyki.aktualizuj(KROK_FIZYKI);
+
+        sprawdzPunktacje();
+        sprawdzKoniecPoziomu();
+
+        if (stanGry == StanRozgrywki::Rozgrywka &&
+            ostatniPtak)
+        {
+            czasOdWystrzalu += KROK_FIZYKI;
+
+            const PxVec3 predkosc =
+                ostatniPtak->getLinearVelocity();
+
+            const bool zatrzymalSie =
+                ostatniPtak->isSleeping() ||
+                predkosc.magnitudeSquared() < 0.25f;
+
+            const bool minalMinimalnyCzas =
+                czasOdWystrzalu >=
+                CZAS_MINIMALNY_STRZALU;
+
+            const bool minalMaksymalnyCzas =
+                czasOdWystrzalu >=
+                CZAS_MAKSYMALNY_STRZALU;
+
+            if ((minalMinimalnyCzas && zatrzymalSie) ||
+                minalMaksymalnyCzas)
+            {
+                przygotujKolejnegoPtaka();
+            }
+        }
+
+        sprawdzKoniecPoziomu();
+    }
+
+    // Po zakonczeniu poziomu przekazujemy
+    // aktywnego ptaka do usuniecia.
+    if (stanGry != StanRozgrywki::Rozgrywka &&
+        ostatniPtak != nullptr)
+    {
+        PtakDoUsuniecia staryPtak;
+        staryPtak.aktor = ostatniPtak;
+        staryPtak.pozostalyCzas =
+            CZAS_ZNIKANIA_PTAKA;
+
+        ptakiDoUsuniecia.push_back(staryPtak);
+
+        ostatniPtak = nullptr;
+    }
+
+    if (!pauza)
+    {
+        aktualizujUsuwaniePtakow();
+    }
+
+    glutPostRedisplay();
+}
+
+// ---------------------------------------------
+// RENDEROWANIE
+// ---------------------------------------------
+
+const char* Gra::pobierzNapisStanu() const
+{
+    switch (stanGry)
+    {
+    case StanRozgrywki::Rozgrywka:
+        return "TRWA GRA";
+
+    case StanRozgrywki::Zwyciestwo:
+        return "POZIOM UKONCZONY - N: NASTEPNY";
+
+    case StanRozgrywki::Przegrana:
+        return "PRZEGRANA - R: NOWA GRA";
+
+    case StanRozgrywki::KoniecGry:
+        return "ZWYCIESTWO! UKONCZONO CALA GRE";
+
+    default:
+        return "";
+    }
+}
+
+void Gra::rysuj()
+{
+    const bool ptakNaProcy =
+        stanGry == StanRozgrywki::Rozgrywka &&
+        ostatniPtak == nullptr &&
+        pozostalePtaki > 0;
+
+    renderer.rysuj(
+        silnikFizyki,
+        pauza,
+        ptakNaProcy,
+        naciaganie,
+        pozycjaPtaka,
+        pozostalePtaki,
+        punktacja.pobierzWynik(),
+        pobierzNapisStanu(),
+        menedzerPoziomow.pobierzNumerPoziomu()
+    );
+}
+
+void Gra::zmienRozmiarOkna(
+    int szerokosc,
+    int wysokosc)
+{
+    renderer.zmienRozmiarOkna(
+        szerokosc,
+        wysokosc
+    );
+}
+
+// ---------------------------------------------
+// KLAWIATURA
+// ---------------------------------------------
 
 void Gra::obsluzKlawisz(
     unsigned char klawisz)
@@ -457,9 +562,23 @@ void Gra::obsluzKlawisz(
         }
         break;
 
+    case 'n':
+    case 'N':
+        // Nastepny poziom tylko po wygranej.
+        przejdzDoNastepnegoPoziomu();
+        break;
+
     case 'r':
     case 'R':
-        resetujGre();
+        if (stanGry == StanRozgrywki::Przegrana ||
+            stanGry == StanRozgrywki::KoniecGry)
+        {
+            rozpocznijNowaGre();
+        }
+        else
+        {
+            resetujPoziom();
+        }
         break;
 
     case 27:
@@ -468,35 +587,14 @@ void Gra::obsluzKlawisz(
     }
 }
 
-
-
-void Gra::aktualizujUsuwaniePtakow()
-{
-    for (auto it = ptakiDoUsuniecia.begin();
-        it != ptakiDoUsuniecia.end();)
-    {
-        // Zmniejszamy pozostaly czas zycia ptaka.
-        it->pozostalyCzas -= KROK_FIZYKI;
-
-        if (it->pozostalyCzas <= 0.0f)
-        {
-            // Usuwamy obiekt z silnika PhysX.
-            silnikFizyki.usunPtaka(it->aktor);
-
-            // Usuwamy wpis z listy.
-            it = ptakiDoUsuniecia.erase(it);
-        }
-        else
-        {
-            ++it;
-        }
-    }
-}
-
-
+// ---------------------------------------------
+// ZAMYKANIE APLIKACJI
+// ---------------------------------------------
 
 void Gra::zakoncz()
 {
+    ptakiDoUsuniecia.clear();
     ostatniPtak = nullptr;
+
     silnikFizyki.wyczysc();
 }

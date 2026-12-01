@@ -1,7 +1,7 @@
-// ==============================================
-// Plik: Poziom.h
-// Opis: Definicja poziomu
-// Projekt: Angry Birds - PhysX
-// ==============================================
-
 #pragma once
+
+#include "DanePoziomow.h"
+
+// Generuje rozmieszczenie obiektow
+// dla poziomu o podanym numerze.
+DanePoziomu generujDanePoziomu(int numer);

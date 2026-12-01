@@ -4,6 +4,7 @@
 #include "PxPhysicsAPI.h"
 #include "gpu/PxGpu.h"
 #include "cudamanager/PxCudaContextManager.h"
+#include "../Poziomy/DanePoziomow.h"
 
 #include "ZdarzeniaKolizji.h"
 
@@ -63,6 +64,10 @@ public:
     SilnikFizyki() = default;
     ~SilnikFizyki();
 
+    // Usuwa obiekty poprzedniego poziomu
+    // i tworzy nowy bez ponownego uruchamiania CUDA.
+    bool zaladujPoziom(const DanePoziomu& dane);
+
     bool inicjalizuj();
 
     void aktualizuj(float krokCzasowy);
@@ -115,8 +120,7 @@ private:
     int wyeliminowaneSwinie = 0;
 
     bool utworzPodloze();
-    bool utworzBudowle();
-    bool utworzSwinie();
+    bool utworzSwinie(float x, float y);
 
     bool dodajStatycznyProstopadloscian(
         float x,

@@ -28,3 +28,8 @@ int SystemPunktacji::pobierzWynik() const
 {
     return wynik;
 }
+
+void SystemPunktacji::ustawWynik(int nowyWynik)
+{
+    wynik = std::max(0, nowyWynik);
+}
