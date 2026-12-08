@@ -522,13 +522,8 @@ void Renderer::rysuj(
     glDisable(GL_LIGHTING);
 
     // Proca jest zawsze widoczna.
-    rysujProce(
-        pozycjaPtaka,
-        moznaStrzelac
-    );
+    rysujProce(pozycjaPtaka, moznaStrzelac);
 
-    // Niewystrzelony ptak jest rysowany
-    // w procy, ale jeszcze nie w PhysX.
     if (moznaStrzelac)
     {
         rysujPtaka(pozycjaPtaka);
@@ -540,17 +535,6 @@ void Renderer::rysuj(
     }
 
     rysujEtykietyObiektow(silnik);
-
-    rysujInterfejs(
-        silnik,
-        pauza,
-        pozostalePtaki,
-        punkty,
-        stanGry,
-        numerPoziomu
-    );
-
-    glutSwapBuffers();
 }
 
 

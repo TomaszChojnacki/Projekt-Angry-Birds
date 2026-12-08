@@ -1,5 +1,8 @@
-
 #pragma once
+
+#include "../Interfejs/HUD.h"
+#include "../Interfejs/Menu.h"
+#include "../Interfejs/EkranKoncowy.h"
 
 #include "../Silnik/SilnikFizyki.h"
 #include "../Silnik/Renderer.h"
@@ -53,6 +56,19 @@ private:
 
     StanRozgrywki stanGry =
         StanRozgrywki::Rozgrywka;
+
+    // Elementy interfejsu.
+    HUD hud;
+    Menu menu;
+    EkranKoncowy ekranKoncowy;
+
+    // Stan menu aplikacji.
+    bool menuGlowne = true;
+    bool pokazInstrukcje = false;
+
+    // Aktualny rozmiar okna.
+    int szerokoscOkna = 1280;
+    int wysokoscOkna = 720;
 
     bool pauza = false;
     bool naciaganie = false;

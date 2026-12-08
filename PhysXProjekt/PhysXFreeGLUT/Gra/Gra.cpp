@@ -94,8 +94,12 @@ bool Gra::zaladujAktualnyPoziom()
 // NOWA GRA
 // ---------------------------------------------
 
+
 void Gra::rozpocznijNowaGre()
 {
+    menuGlowne = false;
+    pokazInstrukcje = false;
+
     menedzerPoziomow.rozpocznijOdPoczatku();
 
     punktacja.resetuj();
@@ -106,6 +110,7 @@ void Gra::rozpocznijNowaGre()
         glutLeaveMainLoop();
     }
 }
+
 
 // ---------------------------------------------
 // RESET AKTUALNEGO POZIOMU
@@ -154,6 +159,8 @@ void Gra::przejdzDoNastepnegoPoziomu()
 bool Gra::czyMoznaStrzelac() const
 {
     return
+        !menuGlowne &&
+        !pokazInstrukcje &&
         stanGry == StanRozgrywki::Rozgrywka &&
         !pauza &&
         ostatniPtak == nullptr &&
@@ -197,6 +204,9 @@ void Gra::obsluzMysz(
     int x,
     int y)
 {
+    if (menuGlowne || pokazInstrukcje || pauza)
+        return;
+
     if (przycisk != GLUT_LEFT_BUTTON)
         return;
 
@@ -239,6 +249,8 @@ void Gra::obsluzMysz(
 
 void Gra::obsluzRuchMyszy(int x, int y)
 {
+    if (menuGlowne || pokazInstrukcje || pauza)
+        return;
     aktualizujNaciaganie(x, y);
 }
 
@@ -423,6 +435,15 @@ void Gra::sprawdzKoniecPoziomu()
 
 void Gra::aktualizuj()
 {
+
+    // W menu i instrukcji nie uruchamiamy
+    // kolejnych krokow symulacji PhysX.
+    if (menuGlowne || pokazInstrukcje)
+    {
+        glutPostRedisplay();
+        return;
+    }
+
     if (!pauza &&
         stanGry == StanRozgrywki::Rozgrywka)
     {
@@ -509,6 +530,7 @@ const char* Gra::pobierzNapisStanu() const
     }
 }
 
+
 void Gra::rysuj()
 {
     const bool ptakNaProcy =
@@ -516,6 +538,7 @@ void Gra::rysuj()
         ostatniPtak == nullptr &&
         pozostalePtaki > 0;
 
+    // Najpierw rysujemy swiat gry.
     renderer.rysuj(
         silnikFizyki,
         pauza,
@@ -527,15 +550,94 @@ void Gra::rysuj()
         pobierzNapisStanu(),
         menedzerPoziomow.pobierzNumerPoziomu()
     );
+
+    // Menu glowne zaslania scene.
+    if (menuGlowne)
+    {
+        menu.rysujGlowne(
+            szerokoscOkna,
+            wysokoscOkna
+        );
+    }
+    else if (pokazInstrukcje)
+    {
+        menu.rysujInstrukcje(
+            szerokoscOkna,
+            wysokoscOkna
+        );
+    }
+    else
+    {
+        // Informacje podczas gry i na ekranach koncowych.
+        hud.rysuj(
+            szerokoscOkna,
+            wysokoscOkna,
+            menedzerPoziomow.pobierzNumerPoziomu(),
+            pozostalePtaki,
+            silnikFizyki.pobierzLiczbeSwin(),
+            punktacja.pobierzWynik(),
+            silnikFizyki.czyGpuAktywne()
+        );
+
+        if (pauza)
+        {
+            menu.rysujPauze(
+                szerokoscOkna,
+                wysokoscOkna
+            );
+        }
+        else
+        {
+            switch (stanGry)
+            {
+            case StanRozgrywki::Zwyciestwo:
+                ekranKoncowy.rysujZwyciestwo(
+                    szerokoscOkna,
+                    wysokoscOkna,
+                    menedzerPoziomow.pobierzNumerPoziomu(),
+                    punktacja.pobierzWynik()
+                );
+                break;
+
+            case StanRozgrywki::Przegrana:
+                ekranKoncowy.rysujPrzegrana(
+                    szerokoscOkna,
+                    wysokoscOkna,
+                    menedzerPoziomow.pobierzNumerPoziomu(),
+                    punktacja.pobierzWynik()
+                );
+                break;
+
+            case StanRozgrywki::KoniecGry:
+                ekranKoncowy.rysujKoniecGry(
+                    szerokoscOkna,
+                    wysokoscOkna,
+                    punktacja.pobierzWynik()
+                );
+                break;
+
+            default:
+                break;
+            }
+        }
+    }
+
+    // Zamieniamy bufory dopiero po narysowaniu
+    // calej sceny i wszystkich ekranow interfejsu.
+    glutSwapBuffers();
 }
+
 
 void Gra::zmienRozmiarOkna(
     int szerokosc,
     int wysokosc)
 {
+    szerokoscOkna = (szerokosc > 0) ? szerokosc : 1;
+    wysokoscOkna = (wysokosc > 0) ? wysokosc : 1;
+
     renderer.zmienRozmiarOkna(
-        szerokosc,
-        wysokosc
+        szerokoscOkna,
+        wysokoscOkna
     );
 }
 
@@ -543,28 +645,94 @@ void Gra::zmienRozmiarOkna(
 // KLAWIATURA
 // ---------------------------------------------
 
-void Gra::obsluzKlawisz(
-    unsigned char klawisz)
+
+void Gra::obsluzKlawisz(unsigned char klawisz)
 {
+    // Sterowanie menu glownym.
+    if (menuGlowne)
+    {
+        switch (klawisz)
+        {
+        case 13: // ENTER
+            rozpocznijNowaGre();
+            break;
+
+        case 'i':
+        case 'I':
+            menuGlowne = false;
+            pokazInstrukcje = true;
+            break;
+
+        case 27: // ESC
+            glutLeaveMainLoop();
+            break;
+        }
+
+        return;
+    }
+
+    // Sterowanie ekranem instrukcji.
+    if (pokazInstrukcje)
+    {
+        if (klawisz == 'b' ||
+            klawisz == 'B' ||
+            klawisz == 27)
+        {
+            pokazInstrukcje = false;
+            menuGlowne = true;
+        }
+
+        return;
+    }
+
+    // Sterowanie podczas pauzy.
+    if (pauza)
+    {
+        switch (klawisz)
+        {
+        case 'p':
+        case 'P':
+            pauza = false;
+            break;
+
+        case 'r':
+        case 'R':
+            resetujPoziom();
+            break;
+
+        case 'm':
+        case 'M':
+            pauza = false;
+            naciaganie = false;
+            menuGlowne = true;
+            pokazInstrukcje = false;
+            break;
+
+        case 27:
+            glutLeaveMainLoop();
+            break;
+        }
+
+        return;
+    }
+
+    // Sterowanie w trakcie rozgrywki.
     switch (klawisz)
     {
     case 'p':
     case 'P':
         if (stanGry == StanRozgrywki::Rozgrywka)
         {
-            pauza = !pauza;
+            pauza = true;
 
-            if (pauza && naciaganie)
-            {
-                naciaganie = false;
-                pozycjaPtaka = POZYCJA_PROCY;
-            }
+            naciaganie = false;
+            pozycjaPtaka =
+                physx::PxVec3(-12.0f, 2.4f, 0.0f);
         }
         break;
 
     case 'n':
     case 'N':
-        // Nastepny poziom tylko po wygranej.
         przejdzDoNastepnegoPoziomu();
         break;
 
@@ -581,11 +749,28 @@ void Gra::obsluzKlawisz(
         }
         break;
 
+    case 13: // ENTER
+        if (stanGry == StanRozgrywki::KoniecGry)
+        {
+            rozpocznijNowaGre();
+        }
+        break;
+
+    case 'm':
+    case 'M':
+        if (stanGry != StanRozgrywki::Rozgrywka)
+        {
+            menuGlowne = true;
+            pokazInstrukcje = false;
+        }
+        break;
+
     case 27:
         glutLeaveMainLoop();
         break;
     }
 }
+
 
 // ---------------------------------------------
 // ZAMYKANIE APLIKACJI
